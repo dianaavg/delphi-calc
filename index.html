@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Калькулятор рисков проекта — метод Дельфи</title>
+<style>
+  :root{
+    --ink:#1f2937; --muted:#6b7280; --line:#d6dae1; --bg:#f4f6f9; --card:#fff;
+    --navy:#1f3a5f; --navy2:#2d5385; --red:#e8a1a1; --yellow:#f6e08a; --green:#b9dfa6;
+    --redt:#8f1d1d; --bad:#fde2e2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 "Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--navy);color:#fff;padding:14px 24px}
+  header h1{margin:0;font-size:19px;font-weight:600}
+  header .sub{font-size:13px;opacity:.85;margin-top:2px}
+  .note{background:#fff4d6;border-left:4px solid #c98b00;padding:8px 12px;margin:12px 0;font-weight:600;color:#6b4a00}
+  nav{display:flex;gap:4px;padding:0 24px;background:#e6eaf0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  nav button{border:0;background:none;padding:11px 16px;font:inherit;cursor:pointer;color:#374151;border-bottom:3px solid transparent}
+  nav button.active{border-bottom-color:var(--navy2);color:var(--navy);font-weight:600}
+  main{padding:16px 24px 40px;max-width:1400px}
+  section{display:none}
+  section.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+  .card h2{margin:0 0 10px;font-size:16px;color:var(--navy)}
+  label{font-size:13px;color:var(--muted)}
+  input[type=text],input[type=number]{font:inherit;padding:5px 7px;border:1px solid #c3c9d3;border-radius:5px}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end}
+  .row>div{display:flex;flex-direction:column;gap:3px}
+  .btn{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--navy2);background:var(--navy2);color:#fff;cursor:pointer}
+  .btn.light{background:#fff;color:var(--navy2)}
+  .btn.danger{background:#fff;color:#a12a2a;border-color:#c66}
+  .btn:disabled{opacity:.45;cursor:default}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:4px 6px;text-align:center;vertical-align:middle}
+  th{background:#eef1f6;font-weight:600;font-size:13px}
+  td.l,th.l{text-align:left}
+  .scroll{overflow-x:auto}
+  .grid input{width:30px;text-align:center;padding:3px 2px}
+  .grid input.err{background:var(--bad);border-color:#d44}
+  .grid td{white-space:nowrap}
+  .pi{color:var(--muted);font-size:11px}
+  .badcell{background:var(--bad);color:var(--redt);font-weight:600}
+  .ok{color:#1b6b2d;font-weight:600}
+  .no{color:#a12a2a;font-weight:600}
+  .kpis{display:flex;gap:12px;flex-wrap:wrap}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:#fafbfd;min-width:150px}
+  .kpi .v{font-size:20px;font-weight:600;color:var(--navy)}
+  .kpi .t{font-size:12px;color:var(--muted)}
+  .g-h{background:var(--red)} .g-m{background:var(--yellow)} .g-l{background:var(--green)} .g-b{background:#cfe0f5}
+  table.matrix{width:auto}
+  .matrix td{width:96px;height:58px;font-size:12px;font-weight:600}
+  .matrix th:first-child{width:110px}
+  .matrix th{font-size:12px}
+  .matrix .rk{display:block;font-weight:400;color:#555;font-size:10px}
+  .legend span{display:inline-block;padding:2px 8px;margin-right:6px;border-radius:4px;font-size:12px}
+  .msg{padding:8px 12px;border-radius:6px;margin:8px 0}
+  .msg.e{background:var(--bad);color:var(--redt)}
+  .msg.i{background:#e7f0fb;color:#1f3a5f}
+  .hist{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .hist button{font:inherit;padding:4px 10px;border:1px solid #c3c9d3;background:#fff;border-radius:14px;cursor:pointer}
+  .hist button.cur{background:var(--navy2);color:#fff;border-color:var(--navy2)}
+  .small{font-size:12px;color:var(--muted)}
+  .chart{width:100%;max-width:720px}
+  @media print{
+    nav,.noprint{display:none!important}
+    section{display:block!important;page-break-after:always}
+    body{background:#fff}
+    .card{border:0;padding:0}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Калькулятор рисков проекта — метод Дельфи</h1>
+  <div class="sub" id="hdrProject">Проект не задан</div>
+</header>
+<nav class="noprint" id="tabs">
+  <button data-t="pProject" class="active">1. Проект</button>
+  <button data-t="pRound">2. Оценки раунда</button>
+  <button data-t="pSummary">3. Сводка и согласованность</button>
+  <button data-t="pResult">4. Итог и матрица</button>
+  <button data-t="pFile">5. Файл и отчёт</button>
+</nav>
+<main>
+<div class="note" id="simNote" style="display:none">Оценки экспертов условные, смоделированы в учебных целях</div>
+
+<!-- 1. ПРОЕКТ -->
+<section id="pProject" class="active">
+  <div class="card">
+    <h2>Параметры проекта</h2>
+    <div class="row">
+      <div style="flex:1;min-width:280px"><label>Название проекта</label><input type="text" id="projName" style="width:100%"></div>
+      <div><label>Число экспертов (5–37)</label><input type="number" id="nExp" min="5" max="37" step="1" style="width:90px"></div>
+      <div><label><input type="checkbox" id="simFlag"> Оценки смоделированы</label></div>
+    </div>
+    <div id="projMsg"></div>
+  </div>
+  <div class="card">
+    <h2>Перечень рисков</h2>
+    <div class="scroll"><table id="riskTable">
+      <thead><tr><th style="width:40px">№</th><th style="width:90px">Код</th><th class="l">Название риска</th><th style="width:120px">Возможность</th><th style="width:90px" class="noprint"></th></tr></thead>
+      <tbody></tbody></table></div>
+    <div class="row noprint" style="margin-top:10px">
+      <div><label>Код</label><input type="text" id="newCode" style="width:80px" placeholder="R13"></div>
+      <div style="flex:1;min-width:240px"><label>Название</label><input type="text" id="newName" style="width:100%"></div>
+      <div><label><input type="checkbox" id="newOpp"> возможность</label></div>
+      <div><button class="btn" id="addRisk">Добавить риск</button></div>
+    </div>
+    <p class="small">Код риска вида R1 обозначает угрозу, вида B1 — возможность. Возможности показываются на отдельной матрице.</p>
+  </div>
+</section>
+
+<!-- 2. ОЦЕНКИ РАУНДА -->
+<section id="pRound">
+  <div class="card">
+    <h2>Раунды опроса</h2>
+    <div class="hist" id="histBar"></div>
+    <div class="row noprint" style="margin-top:10px">
+      <button class="btn" id="simRound">Смоделировать раунд</button>
+      <button class="btn light" id="copyRound">Новый раунд (копия оценок)</button>
+      <button class="btn danger" id="delRound">Удалить последний раунд</button>
+    </div>
+    <p class="small">«Смоделировать раунд» создаёт следующий раунд по правилу: оценка сдвигается на 1 уровень к медиане, если она меньше Q1, больше Q3 или отличается от медианы больше чем на 1. Остальные оценки не меняются. История раундов сохраняется, к любому раунду можно вернуться.</p>
+  </div>
+  <div class="card">
+    <h2 id="roundTitle">Оценки раунда</h2>
+    <p class="small">В ячейке два числа: вероятность и влияние, целые уровни от 1 до 5. Эксперты обозначены номерами Э1, Э2, … без имён.</p>
+    <div id="roundMsg"></div>
+    <div class="scroll"><table class="grid" id="gridTable"></table></div>
+  </div>
+</section>
+
+<!-- 3. СВОДКА -->
+<section id="pSummary">
+  <div class="card">
+    <h2 id="sumTitle">Сводка раунда</h2>
+    <div class="kpis" id="kpis"></div>
+    <div id="sumMsg"></div>
+  </div>
+  <div class="card">
+    <h2>Медиана, квартили и размах по каждому риску</h2>
+    <div class="scroll"><table id="sumTable"></table></div>
+    <p class="small">Квартили включающим способом: позиция k = 1 + q·(m − 1), между соседними оценками линейная интерполяция. Красным выделены оценки с размахом IQR больше 1.</p>
+  </div>
+  <div class="card">
+    <h2>Согласованность по раундам</h2>
+    <div class="scroll"><table id="roundsTable"></table></div>
+    <svg id="wChart" class="chart" viewBox="0 0 720 260"></svg>
+  </div>
+</section>
+
+<!-- 4. ИТОГ -->
+<section id="pResult">
+  <div class="card">
+    <h2 id="resTitle">Итоговая оценка рисков</h2>
+    <div id="resMsg"></div>
+    <div class="scroll"><table id="resTable"></table></div>
+    <p class="small">Медиана округляется до целого, половина вверх. Ранг R = P · I округляется до 4 знаков. Группы: больше 0,15 — опасный; от 0,06 до 0,15 включительно — средний; меньше 0,06 — незначительный.</p>
+  </div>
+  <div class="card">
+    <h2>Три главных риска</h2>
+    <div id="top3"></div>
+  </div>
+  <div class="card">
+    <h2>Матрица вероятности и влияния: угрозы</h2>
+    <div class="legend"><span class="g-h">опасный &gt; 0,15</span><span class="g-m">средний 0,06–0,15</span><span class="g-l">незначительный &lt; 0,06</span></div>
+    <div class="scroll"><table class="matrix" id="matThreat"></table></div>
+  </div>
+  <div class="card">
+    <h2>Матрица вероятности и влияния: возможности</h2>
+    <div class="scroll"><table class="matrix" id="matOpp"></table></div>
+  </div>
+</section>
+
+<!-- 5. ФАЙЛ -->
+<section id="pFile">
+  <div class="card noprint">
+    <h2>Сохранение и загрузка</h2>
+    <div class="row">
+      <button class="btn" id="saveJson">Сохранить в файл JSON</button>
+      <label class="btn light" style="color:var(--navy2)">Загрузить из файла<input type="file" id="loadJson" accept=".json,application/json" style="display:none"></label>
+      <button class="btn light" id="printBtn">Печать отчёта</button>
+    </div>
+    <div id="fileMsg"></div>
+  </div>
+  <div class="card noprint">
+    <h2>Проверка программы</h2>
+    <div class="row">
+      <button class="btn light" id="loadControl">Загрузить контрольные данные (таблица 20 методички)</button>
+      <button class="btn danger" id="newProject">Новый пустой проект</button>
+    </div>
+    <p class="small">Контрольные данные: 14 рисков, 7 экспертов, оценки первого раунда. После двух нажатий «Смоделировать раунд» коэффициент W должен быть 0,347 / 0,617 / 0,772.</p>
+  </div>
+  <div class="card">
+    <h2>Использованные формулы</h2>
+    <ol class="small" style="color:var(--ink)">
+      <li>Позиция квартиля в упорядоченном ряду: k = 1 + q·(m − 1), q = 0,25; 0,5; 0,75. При дробном k — линейная интерполяция.</li>
+      <li>Межквартильный размах: IQR = Q3 − Q1. Оценка согласована, если IQR ≤ 1.</li>
+      <li>Шкалы: вероятность 0,1; 0,3; 0,5; 0,7; 0,9. Влияние 0,05; 0,1; 0,2; 0,4; 0,8.</li>
+      <li>Места рисков у эксперта j: по P·I (округление до 6 знаков), одинаковым значениям — среднее место.</li>
+      <li>S = Σ (Σ<sub>j</sub> r<sub>ij</sub> − m(n+1)/2)², T<sub>j</sub> = Σ (t³ − t).</li>
+      <li>W = 12·S / (m²(n³ − n) − m·ΣT<sub>j</sub>).</li>
+      <li>χ² = m·(n − 1)·W, сравнивается с табличным при n − 1 степенях свободы и уровне 0,05.</li>
+      <li>Раунд согласован, если все IQR ≤ 1 и W ≥ 0,7.</li>
+      <li>Ранг R = P·I, округление до 4 знаков.</li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<script>
+"use strict";
+const PV=[0.1,0.3,0.5,0.7,0.9], IV=[0.05,0.1,0.2,0.4,0.8];
+let st=null, view=0;
+
+// ---------- расчётное ядро ----------
+function quantile(values,q){
+  const a=[...values].sort((x,y)=>x-y);
+  const pos=q*(a.length-1), lo=Math.floor(pos), hi=Math.ceil(pos);
+  return a[lo]+(a[hi]-a[lo])*(pos-lo);
+}
+function stats(v){
+  const q1=quantile(v,.25), me=quantile(v,.5), q3=quantile(v,.75);
+  return {me,q1,q3,iqr:q3-q1};
+}
+function kendallW(score){ // score[i][j] = P*I риска i у эксперта j
+  const n=score.length, m=score[0].length;
+  const sum=Array(n).fill(0); let T=0;
+  for(let j=0;j<m;j++){
+    const col=score.map(r=>Math.round(r[j]*1e6));
+    for(let i=0;i<n;i++){
+      const less=col.filter(v=>v<col[i]).length;
+      const same=col.filter(v=>v===col[i]).length;
+      sum[i]+=less+(same+1)/2;
+      T+=same*same-1;           // в сумме по группе даёт t^3 - t
+    }
+  }
+  const mean=m*(n+1)/2;
+  const S=sum.reduce((s,v)=>s+(v-mean)**2,0);
+  const den=m*m*(n**3-n)-m*T;
+  return den>0?12*S/den:NaN;
+}
+// критическое значение хи-квадрат (уровень 0,05)
+function lnGamma(z){const g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+  if(z<0.5) return Math.log(Math.PI/Math.sin(Math.PI*z))-lnGamma(1-z);
+  z-=1; let x=c[0]; for(let i=1;i<g+2;i++) x+=c[i]/(z+i); const t=z+g+0.5;
+  return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);}
+function gammaP(a,x){ if(x<=0) return 0;
+  if(x<a+1){let s=1/a,d=s,ap=a; for(let n=0;n<500;n++){ap+=1;d*=x/ap;s+=d;if(Math.abs(d)<Math.abs(s)*1e-14)break;} return s*Math.exp(-x+a*Math.log(x)-lnGamma(a));}
+  let b=x+1-a,c=1e300,d=1/b,h=d; for(let i=1;i<500;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<1e-300)d=1e-300;c=b+an/c;if(Math.abs(c)<1e-300)c=1e-300;d=1/d;const del=d*c;h*=del;if(Math.abs(del-1)<1e-14)break;}
+  return 1-Math.exp(-x+a*Math.log(x)-lnGamma(a))*h;}
+function chiCrit(df,alpha=0.05){ let lo=0,hi=Math.max(10,df*5); for(let k=0;k<200;k++){const mid=(lo+hi)/2; (1-gammaP(df/2,mid/2)>alpha)?lo=mid:hi=mid;} return (lo+hi)/2; }
+
+function r4(x){return Math.round(x*1e4)/1e4}
+function lvl(me){return Math.floor(me+0.5)}  // половина вверх
+function group(rank,opp){ if(opp) return 'возможность'; const r=r4(rank); return r>0.15?'опасный':(r>=0.06?'средний':'незначительный'); }
+function gclass(rank,opp){ if(opp) return 'g-b'; const r=r4(rank); return r>0.15?'g-h':(r>=0.06?'g-m':'g-l'); }
+
+function validCell(v){ return Number.isInteger(v)&&v>=1&&v<=5; }
+function roundValid(rd){
+  for(const r of st.risks){const e=rd[r.id]; if(!e) return false;
+    for(let j=0;j<st.m;j++){ if(!validCell(e.p[j])||!validCell(e.i[j])) return false; } }
+  return st.risks.length>=2;
+}
+function calcRound(rd){
+  const rows=st.risks.map(r=>{
+    const e=rd[r.id]; const sp=stats(e.p.slice(0,st.m)), si=stats(e.i.slice(0,st.m));
+    return {r,sp,si};
+  });
+  const score=st.risks.map(r=>{const e=rd[r.id]; return Array.from({length:st.m},(_,j)=>PV[e.p[j]-1]*IV[e.i[j]-1]);});
+  const n=st.risks.length, W=kendallW(score), chi=st.m*(n-1)*W, crit=chiCrit(n-1);
+  const iqrs=rows.flatMap(x=>[x.sp.iqr,x.si.iqr]);
+  const maxIqr=Math.max(...iqrs), bad=iqrs.filter(x=>x>1+1e-9).length;
+  const agreed=maxIqr<=1+1e-9 && r4(W)>=0.7;
+  return {rows,W,chi,crit,maxIqr,bad,agreed};
+}
+function simulateNext(rd){
+  const nr={};
+  for(const r of st.risks){
+    const e=rd[r.id]; nr[r.id]={p:shift(e.p.slice(0,st.m)),i:shift(e.i.slice(0,st.m))};
+  }
+  return nr;
+}
+function shift(v){
+  const s=stats(v);
+  return v.map(x=>{ if(x<s.q1||x>s.q3||Math.abs(x-s.me)>1){ return x+(s.me>x?1:-1);} return x; });
+}
+
+// ---------- состояние ----------
+function blankRound(){ const rd={}; for(const r of st.risks) rd[r.id]={p:Array(st.m).fill(''),i:Array(st.m).fill('')}; return rd; }
+function uid(){ return 'k'+Math.random().toString(36).slice(2,9); }
+function newState(){ return {name:'',m:7,simulated:true,risks:[],rounds:[{}]}; }
+function save(){ try{ localStorage.setItem('delphiCalc',JSON.stringify(st)); }catch(e){} }
+function fixShape(){
+  for(const rd of st.rounds){ for(const r of st.risks){
+    if(!rd[r.id]) rd[r.id]={p:[],i:[]};
+    for(const k of ['p','i']){ const a=rd[r.id][k]; while(a.length<st.m) a.push(''); a.length=st.m; }
+  }}
+}
+
+// ---------- отрисовка ----------
+const $=id=>document.getElementById(id);
+function fmt(x,d=2){ if(x===''||x===null||x===undefined||Number.isNaN(x)) return '—'; return (+x).toFixed(d).replace('.',','); }
+function fmtq(x){ return Number.isInteger(x)?String(x):fmt(x,1); }
+
+function renderAll(){ fixShape(); renderHeader(); renderProject(); renderRound(); renderSummary(); renderResult(); save(); }
+function renderHeader(){
+  $('hdrProject').textContent=(st.name||'Проект не задан')+' · экспертов: '+st.m+' · рисков: '+st.risks.length+' · раундов: '+st.rounds.length;
+  $('simNote').style.display=st.simulated?'block':'none';
+}
+function renderProject(){
+  $('projName').value=st.name; $('nExp').value=st.m; $('simFlag').checked=st.simulated;
+  const tb=$('riskTable').querySelector('tbody'); tb.innerHTML='';
+  st.risks.forEach((r,k)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${k+1}</td><td><input type="text" value="${esc(r.code)}" style="width:70px" data-f="code"></td>
+      <td class="l"><input type="text" value="${esc(r.name)}" style="width:100%" data-f="name"></td>
+      <td><input type="checkbox" ${r.opp?'checked':''} data-f="opp"></td>
+      <td class="noprint"><button class="btn danger" data-del="1">Удалить</button></td>`;
+    tr.querySelectorAll('input').forEach(inp=>inp.addEventListener('change',()=>{
+      const f=inp.dataset.f; r[f]=f==='opp'?inp.checked:inp.value.trim(); renderAll(); }));
+    tr.querySelector('[data-del]').addEventListener('click',()=>{
+      if(!confirm('Удалить риск '+r.code+' вместе с его оценками во всех раундах?')) return;
+      st.risks=st.risks.filter(x=>x!==r); for(const rd of st.rounds) delete rd[r.id]; renderAll(); });
+    tb.appendChild(tr);
+  });
+}
+function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+function renderRound(){
+  const hb=$('histBar'); hb.innerHTML='<span class="small">Раунд:</span>';
+  st.rounds.forEach((_,k)=>{ const b=document.createElement('button'); b.textContent=k+1; if(k===view) b.className='cur';
+    b.onclick=()=>{view=k; renderAll();}; hb.appendChild(b); });
+  $('roundTitle').textContent='Оценки раунда '+(view+1)+(view<st.rounds.length-1?' (из истории)':'');
+  const rd=st.rounds[view]; const t=$('gridTable');
+  let h='<thead><tr><th class="l">Риск</th>'; for(let j=0;j<st.m;j++) h+=`<th>Э${j+1}<div class="pi">P и I</div></th>`; h+='</tr></thead><tbody>';
+  for(const r of st.risks){ h+=`<tr><td class="l"><b>${esc(r.code)}</b> ${esc(r.name)}</td>`;
+    for(let j=0;j<st.m;j++){ const e=rd[r.id];
+      h+=`<td><input data-r="${r.id}" data-k="p" data-j="${j}" value="${e.p[j]}" class="${cellCls(e.p[j])}" inputmode="numeric"> <input data-r="${r.id}" data-k="i" data-j="${j}" value="${e.i[j]}" class="${cellCls(e.i[j])}" inputmode="numeric"></td>`; }
+    h+='</tr>'; }
+  t.innerHTML=h+'</tbody>';
+  t.querySelectorAll('input').forEach(inp=>inp.addEventListener('change',()=>{
+    const raw=inp.value.trim(); const v=/^\d+$/.test(raw)?parseInt(raw,10):raw;
+    const e=st.rounds[view][inp.dataset.r]; e[inp.dataset.k][+inp.dataset.j]=validCell(v)?v:raw;
+    if(raw!==''&&!validCell(v)) showMsg('roundMsg','e','Недопустимое значение «'+raw+'». Введите целое число от 1 до 5.');
+    else $('roundMsg').innerHTML='';
+    renderAll(); }));
+  $('delRound').disabled=st.rounds.length<2;
+  $('simRound').disabled=!roundValid(st.rounds[st.rounds.length-1]);
+}
+function cellCls(v){ return (v===''||validCell(v))?'':'err'; }
+function showMsg(id,kind,text){ $(id).innerHTML=`<div class="msg ${kind}">${esc(text)}</div>`; }
+
+function renderSummary(){
+  const rd=st.rounds[view]; $('sumTitle').textContent='Сводка раунда '+(view+1);
+  if(!roundValid(rd)){ $('kpis').innerHTML=''; $('sumTable').innerHTML=''; showMsg('sumMsg','i','Заполните все оценки раунда целыми числами от 1 до 5, чтобы увидеть сводку.'); renderRoundsTable(); return; }
+  $('sumMsg').innerHTML='';
+  const c=calcRound(rd);
+  $('kpis').innerHTML=kpi('Коэффициент W',fmt(c.W,3),r4(c.W)>=0.7?'не меньше 0,7 — да':'не меньше 0,7 — нет')
+    +kpi('Хи-квадрат',fmt(c.chi,2),'табличное '+fmt(c.crit,2)+(c.chi>c.crit?' — согласие не случайно':' — согласие может быть случайным'))
+    +kpi('Наибольший размах',fmtq(c.maxIqr),'не больше 1')+kpi('Несогласованных оценок',c.bad,'IQR больше 1')
+    +kpi('Итог раунда',c.agreed?'<span class="ok">согласован</span>':'<span class="no">не согласован</span>','все IQR ≤ 1 и W ≥ 0,7');
+  let h='<thead><tr><th rowspan="2" class="l">Риск</th><th colspan="4">Вероятность</th><th colspan="4">Влияние</th></tr><tr><th>Me</th><th>Q1</th><th>Q3</th><th>IQR</th><th>Me</th><th>Q1</th><th>Q3</th><th>IQR</th></tr></thead><tbody>';
+  for(const x of c.rows){ h+=`<tr><td class="l"><b>${esc(x.r.code)}</b> ${esc(x.r.name)}</td>`+cells(x.sp)+cells(x.si)+'</tr>'; }
+  $('sumTable').innerHTML=h+'</tbody>';
+  renderRoundsTable();
+}
+function cells(s){ const b=s.iqr>1+1e-9?' class="badcell"':''; return `<td>${fmtq(s.me)}</td><td>${fmtq(s.q1)}</td><td>${fmtq(s.q3)}</td><td${b}>${fmtq(s.iqr)}</td>`; }
+function kpi(t,v,s){ return `<div class="kpi"><div class="t">${t}</div><div class="v">${v}</div><div class="t">${s}</div></div>`; }
+function renderRoundsTable(){
+  const res=st.rounds.map(rd=>roundValid(rd)?calcRound(rd):null);
+  let h='<thead><tr><th class="l">Показатель</th>'+st.rounds.map((_,k)=>`<th>Раунд ${k+1}</th>`).join('')+'<th>Условие</th></tr></thead><tbody>';
+  const line=(name,f,cond)=>`<tr><td class="l">${name}</td>`+res.map(c=>`<td>${c?f(c):'—'}</td>`).join('')+`<td>${cond}</td></tr>`;
+  h+=line('Коэффициент W',c=>fmt(c.W,3),'не меньше 0,7');
+  h+=line('Хи-квадрат',c=>fmt(c.chi,2),'больше '+(res.find(Boolean)?fmt(res.find(Boolean).crit,2):'табл.'));
+  h+=line('Наибольший размах',c=>fmtq(c.maxIqr),'не больше 1');
+  h+=line('Несогласованных оценок',c=>c.bad,'0');
+  h+=line('Раунд согласован',c=>c.agreed?'<span class="ok">да</span>':'<span class="no">нет</span>','');
+  $('roundsTable').innerHTML=h+'</tbody>';
+  drawW(res);
+}
+function drawW(res){
+  const svg=$('wChart'); const pts=res.map((c,k)=>c?{k,w:c.W}:null).filter(Boolean);
+  const W=720,H=260,L=56,R=20,T=20,B=40; const n=Math.max(st.rounds.length,2);
+  const x=k=>L+(W-L-R)*(n===1?0:k/(n-1)), y=v=>T+(H-T-B)*(1-v);
+  let s=`<rect x="0" y="0" width="${W}" height="${H}" fill="#fff"/>`;
+  for(let v=0;v<=1.0001;v+=0.2){ s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#e5e7eb"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="#555">${fmt(v,1)}</text>`; }
+  s+=`<line x1="${L}" x2="${W-R}" y1="${y(0.7)}" y2="${y(0.7)}" stroke="#b42318" stroke-dasharray="6 4"/><text x="${W-R}" y="${y(0.7)-6}" text-anchor="end" font-size="12" fill="#b42318">порог W = 0,7</text>`;
+  for(let k=0;k<st.rounds.length;k++) s+=`<text x="${x(k)}" y="${H-14}" text-anchor="middle" font-size="12" fill="#555">Раунд ${k+1}</text>`;
+  if(pts.length){ s+=`<polyline fill="none" stroke="#2d5385" stroke-width="2.5" points="${pts.map(p=>x(p.k)+','+y(p.w)).join(' ')}"/>`;
+    for(const p of pts) s+=`<circle cx="${x(p.k)}" cy="${y(p.w)}" r="5" fill="#2d5385"/><text x="${x(p.k)}" y="${y(p.w)-10}" text-anchor="middle" font-size="12" fill="#1f3a5f">${fmt(p.w,3)}</text>`; }
+  s+=`<text x="14" y="${T+(H-T-B)/2}" font-size="12" fill="#555" transform="rotate(-90 14 ${T+(H-T-B)/2})" text-anchor="middle">W</text>`;
+  svg.innerHTML=s;
+}
+function finalRows(){
+  const rd=st.rounds[view]; if(!roundValid(rd)) return null;
+  const c=calcRound(rd);
+  return {c,rows:c.rows.map(x=>{ const lp=lvl(x.sp.me), li=lvl(x.si.me); const P=PV[lp-1], I=IV[li-1], rank=r4(P*I);
+    return {r:x.r,lp,li,P,I,rank,grp:group(rank,x.r.opp)}; })};
+}
+function renderResult(){
+  $('resTitle').textContent='Итоговая оценка рисков по раунду '+(view+1);
+  const f=finalRows();
+  if(!f){ $('resTable').innerHTML=''; $('top3').innerHTML=''; $('matThreat').innerHTML=''; $('matOpp').innerHTML=''; showMsg('resMsg','i','Оценки раунда заполнены не полностью.'); return; }
+  showMsg('resMsg',f.c.agreed?'i':'e', f.c.agreed?'Раунд '+(view+1)+' согласован: все IQR не больше 1, W = '+fmt(f.c.W,3)+'.':'Раунд '+(view+1)+' не согласован. Итог предварительный, нужен следующий раунд.');
+  let h='<thead><tr><th class="l">Код</th><th class="l">Риск</th><th>Уровни P и I</th><th>P</th><th>I</th><th>Ранг</th><th>Группа</th></tr></thead><tbody>';
+  for(const x of f.rows) h+=`<tr><td class="l"><b>${esc(x.r.code)}</b></td><td class="l">${esc(x.r.name)}</td><td>${x.lp} и ${x.li}</td><td>${fmt(x.P,1)}</td><td>${fmt(x.I,2).replace(/0$/,'')}</td><td class="${gclass(x.rank,x.r.opp)}">${fmt(x.rank,2)}</td><td>${x.grp}</td></tr>`;
+  $('resTable').innerHTML=h+'</tbody>';
+  const th=f.rows.filter(x=>!x.r.opp).sort((a,b)=>b.rank-a.rank);
+  const top=th.slice(0,3);
+  const nd=th.filter(x=>x.rank>0.15).length;
+  $('top3').innerHTML='<ol>'+top.map(x=>`<li><b>${esc(x.r.code)}</b> ${esc(x.r.name)} — ранг ${fmt(x.rank,2)} (${x.grp})</li>`).join('')+'</ol>'
+    +`<p class="small">Опасных угроз: ${nd}. ${nd>3?'Опасных больше трёх, взяты три с наибольшим рангом.':(nd<3?'Опасных меньше трёх, список дополнен средними рисками с наибольшим рангом.':'В количественный анализ переходят три опасные угрозы.')}</p>`;
+  drawMatrix('matThreat',f.rows.filter(x=>!x.r.opp),false);
+  drawMatrix('matOpp',f.rows.filter(x=>x.r.opp),true);
+}
+function drawMatrix(id,rows,opp){
+  let h='<tr><th rowspan="2">Вероятность</th><th colspan="5">Влияние</th></tr><tr>'+IV.map((v,k)=>`<th>${k+1}<br>${fmt(v,2).replace(/0$/,'')}</th>`).join('')+'</tr>';
+  for(let lp=5;lp>=1;lp--){ h+=`<tr><th>${lp}<br>${fmt(PV[lp-1],1)}</th>`;
+    for(let li=1;li<=5;li++){ const rank=r4(PV[lp-1]*IV[li-1]); const codes=rows.filter(x=>x.lp===lp&&x.li===li).map(x=>esc(x.r.code)).join(', ');
+      h+=`<td class="${opp?(codes?'g-b':''):gclass(rank,false)}">${codes}<span class="rk">${fmt(rank,2)}</span></td>`; }
+    h+='</tr>'; }
+  $(id).innerHTML=h;
+}
+
+// ---------- события ----------
+document.querySelectorAll('#tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===b.dataset.t));
+}));
+$('projName').addEventListener('change',e=>{st.name=e.target.value.trim(); renderAll();});
+$('simFlag').addEventListener('change',e=>{st.simulated=e.target.checked; renderAll();});
+$('nExp').addEventListener('change',e=>{
+  const v=Number(e.target.value);
+  if(!Number.isInteger(v)||v<5||v>37){ showMsg('projMsg','e','Число экспертов должно быть целым, от 5 до 37.'); e.target.value=st.m; return; }
+  $('projMsg').innerHTML=''; st.m=v; renderAll();
+});
+$('addRisk').addEventListener('click',()=>{
+  const code=$('newCode').value.trim(), name=$('newName').value.trim();
+  if(!code||!name){ showMsg('projMsg','e','Укажите код и название риска.'); return; }
+  if(st.risks.some(r=>r.code===code)){ showMsg('projMsg','e','Риск с кодом '+code+' уже есть.'); return; }
+  const r={id:uid(),code,name,opp:$('newOpp').checked}; st.risks.push(r);
+  $('newCode').value=''; $('newName').value=''; $('newOpp').checked=false; $('projMsg').innerHTML=''; renderAll();
+});
+$('simRound').addEventListener('click',()=>{
+  const last=st.rounds[st.rounds.length-1]; if(!roundValid(last)) return;
+  st.rounds.push(simulateNext(last)); st.simulated=true; view=st.rounds.length-1; renderAll();
+});
+$('copyRound').addEventListener('click',()=>{
+  const last=st.rounds[st.rounds.length-1]; st.rounds.push(JSON.parse(JSON.stringify(last))); view=st.rounds.length-1; renderAll();
+});
+$('delRound').addEventListener('click',()=>{
+  if(st.rounds.length<2) return; if(!confirm('Удалить раунд '+st.rounds.length+'?')) return;
+  st.rounds.pop(); view=Math.min(view,st.rounds.length-1); renderAll();
+});
+$('saveJson').addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify(st,null,1)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=(st.name||'проект').replace(/[^\wА-Яа-яЁё -]+/g,'').trim().replace(/\s+/g,'_').slice(0,60)+'_Дельфи.json'; a.click();
+  showMsg('fileMsg','i','Файл сохранён.');
+});
+$('loadJson').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=()=>{ try{ const d=JSON.parse(rd.result); if(!d.risks||!d.rounds||!d.m) throw 0; st=d; view=st.rounds.length-1; renderAll(); showMsg('fileMsg','i','Загружено: '+(st.name||f.name)); }
+    catch(_){ showMsg('fileMsg','e','Файл не распознан. Нужен JSON, сохранённый этим калькулятором.'); } };
+  rd.readAsText(f,'utf-8'); e.target.value='';
+});
+$('printBtn').addEventListener('click',()=>window.print());
+$('newProject').addEventListener('click',()=>{ if(!confirm('Очистить текущий проект?')) return; st=newState(); st.rounds=[{}]; view=0; renderAll(); });
+$('loadControl').addEventListener('click',()=>{ if(st.risks.length&&!confirm('Заменить текущий проект контрольными данными?')) return; st=controlState(); view=0; renderAll(); showMsg('fileMsg','i','Контрольные данные загружены. Перейдите на вкладку «Оценки раунда» и дважды нажмите «Смоделировать раунд».'); });
+
+function controlState(){
+  const names={R1:'Бот плохо распознаёт вопросы клиентов',R2:'Внешний сервис распознавания недоступен',R3:'Сбой интеграции с CRM',R4:'Утечка персональных данных клиентов',R5:'Срыв срока разработки',R6:'Уход ключевого разработчика',R7:'Рост стоимости лицензий поставщика',R8:'Заказчик меняет требования',R9:'Операторы не принимают новую систему',R10:'Неполная база знаний',R11:'Нехватка ресурсов тестового стенда',R12:'Клиенты не хотят общаться с ботом',B1:'Использование бота для продаж',B2:'Готовые модули сократят разработку'};
+  const raw={R1:'1 4 4 3 5 5 4 4 2 5 5 2 3 4',R2:'1 4 5 4 3 4 2 4 3 4 5 5 2 3',R3:'4 4 1 5 2 5 1 4 1 4 3 5 2 5',R4:'1 5 1 5 1 5 1 5 2 5 1 5 1 5',R5:'2 3 3 2 2 3 3 3 4 5 1 3 3 4',R6:'2 4 3 5 3 5 4 3 2 4 1 4 2 4',R7:'3 1 2 1 4 2 4 4 2 2 2 2 3 1',R8:'5 3 5 3 4 3 3 3 3 4 4 4 4 1',R9:'5 1 4 1 4 3 1 2 5 2 5 4 4 5',R10:'2 3 1 5 5 3 1 4 3 3 2 3 2 4',R11:'1 2 1 2 2 3 1 3 4 2 2 1 3 2',R12:'2 2 3 2 1 5 2 1 4 3 3 3 4 5',B1:'2 4 2 3 2 4 2 4 2 5 1 3 3 3',B2:'2 2 4 1 3 4 3 1 2 4 5 2 2 2'};
+  const s={name:'Контрольный пример: чат-бот поддержки (таблица 20)',m:7,simulated:true,risks:[],rounds:[{}]};
+  for(const code of Object.keys(raw)){ const id=uid(); s.risks.push({id,code,name:names[code],opp:code[0]==='B'});
+    const v=raw[code].split(' ').map(Number); s.rounds[0][id]={p:v.filter((_,k)=>k%2===0),i:v.filter((_,k)=>k%2===1)}; }
+  return s;
+}
+
+// ---------- запуск ----------
+(function init(){
+  try{ const s=localStorage.getItem('delphiCalc'); if(s){ st=JSON.parse(s); } }catch(e){}
+  if(!st){ st=newState(); }
+  view=st.rounds.length-1; renderAll();
+})();
+// для автоматической проверки
+window.__delphi={quantile,stats,kendallW,chiCrit,simulateNext,calcRound,get st(){return st},set st(v){st=v},controlState,renderAll,finalRows};
+</script>
+</body>
+</html>
